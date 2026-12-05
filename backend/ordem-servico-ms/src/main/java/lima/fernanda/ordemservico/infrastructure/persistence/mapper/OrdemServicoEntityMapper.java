@@ -19,6 +19,10 @@ public final class OrdemServicoEntityMapper {
         entity.setUsuarioId(domain.getUsuarioId());
         entity.setValorFinal(domain.getValorFinal());
         entity.setDataCriacao(domain.getDataCriacao());
+        entity.setDtHora(domain.getDtHora());
+        entity.setStatus(domain.getStatus());
+        entity.setRetorno(domain.isRetorno());
+        entity.setDataRetorno(domain.getDataRetorno());
         entity.setObservacao(domain.getObservacao());
 
         if (domain.getItens() != null) {
@@ -40,6 +44,10 @@ public final class OrdemServicoEntityMapper {
         domain.setUsuarioId(entity.getUsuarioId());
         domain.setValorFinal(entity.getValorFinal());
         domain.setDataCriacao(entity.getDataCriacao());
+        domain.setDtHora(entity.getDtHora());
+        domain.setStatus(entity.getStatus());
+        domain.setRetorno(entity.isRetorno());
+        domain.setDataRetorno(entity.getDataRetorno());
         domain.setObservacao(entity.getObservacao());
 
         if (entity.getItens() != null) {
@@ -60,6 +68,7 @@ public final class OrdemServicoEntityMapper {
         entity.setNomeServicoProduto(item.getNomeServicoProduto());
         entity.setNomeCombo(item.getNomeCombo());
         entity.setEhProduto(item.getEhProduto());
+        entity.setValorUnitario(item.getValorUnitario());
         return entity;
     }
 
@@ -73,6 +82,7 @@ public final class OrdemServicoEntityMapper {
         item.setNomeServicoProduto(entity.getNomeServicoProduto());
         item.setNomeCombo(entity.getNomeCombo());
         item.setEhProduto(entity.getEhProduto());
+        item.setValorUnitario(entity.getValorUnitario());
         return item;
     }
 }

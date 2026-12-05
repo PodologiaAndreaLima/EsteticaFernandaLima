@@ -4,7 +4,19 @@
 
 -- Usuário padrão (id = 1)
 INSERT IGNORE INTO usuario (nome_completo, email, senha, role)
-VALUES ('Fernanda Lima', 'fernanda@lima.com', '$2a$10$8CIK425IhU.E163FXCoFD.eaGCBNvU5JGzcy.rLHkbvZv3A.Gdzsm', 'ADMIN');
+VALUES ('Fernanda Lima', 'fernanda@lima.com', '$2a$10$q0QgTjJ.Xytkw8IEESzKnu5Dfkd/Xz8Xaa79vtedFc6snlsooPNfu', 'ADMIN');
+
+-- Administrador adicional (senha armazenada em BCrypt)
+INSERT IGNORE INTO usuario (nome_completo, email, senha, role)
+VALUES ('Administrador', 'admin@email.com', '$2a$10$q0QgTjJ.Xytkw8IEESzKnu5Dfkd/Xz8Xaa79vtedFc6snlsooPNfu', 'ADMIN');
+
+-- Sincroniza a senha padrao das duas contas de desenvolvimento, mesmo se ja existirem.
+-- A cada execucao deste seed, redefine a senha e remove bloqueios de login dessas contas.
+UPDATE usuario
+SET senha = '$2a$10$q0QgTjJ.Xytkw8IEESzKnu5Dfkd/Xz8Xaa79vtedFc6snlsooPNfu',
+    tentativas_login = 0,
+    bloqueado_ate = NULL
+WHERE email IN ('fernanda@lima.com', 'admin@email.com');
 
 -- Clientes
 INSERT IGNORE INTO cliente (nome_completo, cpf, telefone, email, data_nascimento) VALUES
@@ -124,49 +136,69 @@ INSERT IGNORE INTO cliente (nome_completo, cpf, telefone, email, data_nascimento
 ---- =============================
 ---- OUTUBRO 2025
 ---- =============================
---INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
---(1, 1, '2025-10-03 11:10:00', 'Limpeza facial', 148.00),
---(2, 1, '2025-10-09 14:40:00', 'Massagem terapêutica', 230.00),
---(3, 1, '2025-10-15 16:20:00', 'Henna', 69.00),
---(1, 1, '2025-10-21 10:00:00', 'Peeling suave', 235.00),
---(3, 1, '2025-10-27 15:35:00', 'Depilação', 118.00);
---
+-- INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
+-- (1, 1, '2025-10-03 11:10:00', 'Limpeza facial', 148.00),
+-- (2, 1, '2025-10-09 14:40:00', 'Massagem terapêutica', 230.00),
+-- (3, 1, '2025-10-15 16:20:00', 'Henna', 69.00),
+-- (1, 1, '2025-10-21 10:00:00', 'Peeling suave', 235.00),
+-- (3, 1, '2025-10-27 15:35:00', 'Depilação', 118.00);
+
 ---- =============================
 ---- NOVEMBRO 2025
 ---- =============================
---INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
---(2, 1, '2025-11-05 09:40:00', 'Limpeza profunda', 160.00),
---(1, 1, '2025-11-10 12:30:00', 'Massagem relaxante', 220.00),
---(3, 1, '2025-11-16 14:10:00', 'Design de sobrancelha', 58.00),
---(2, 1, '2025-11-22 16:00:00', 'Hidratação facial', 140.00),
---(1, 1, '2025-11-29 11:50:00', 'Depilação', 125.00);
---
+-- INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
+-- (2, 1, '2025-11-05 09:40:00', 'Limpeza profunda', 160.00),
+-- (1, 1, '2025-11-10 12:30:00', 'Massagem relaxante', 220.00),
+-- (3, 1, '2025-11-16 14:10:00', 'Design de sobrancelha', 58.00),
+-- (2, 1, '2025-11-22 16:00:00', 'Hidratação facial', 140.00),
+-- (1, 1, '2025-11-29 11:50:00', 'Depilação', 125.00);
+
 ---- =============================
 ---- DEZEMBRO 2025
 ---- =============================
---INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
---(1, 1, '2025-12-04 10:10:00', 'Limpeza de pele', 155.00),
---(3, 1, '2025-12-09 15:00:00', 'Massagem premium', 250.00),
---(2, 1, '2025-12-14 16:45:00', 'Henna', 70.00),
---(1, 1, '2025-12-21 13:30:00', 'Peeling', 245.00),
---(2, 1, '2025-12-28 17:20:00', 'Depilação', 120.00);
+-- INSERT INTO ordem_servico (fk_cliente, fk_usuario, dt_hora, observacao, valor_final) VALUES
+-- (1, 1, '2025-12-04 10:10:00', 'Limpeza de pele', 155.00),
+-- (3, 1, '2025-12-09 15:00:00', 'Massagem premium', 250.00),
+-- (2, 1, '2025-12-14 16:45:00', 'Henna', 70.00),
+-- (1, 1, '2025-12-21 13:30:00', 'Peeling', 245.00),
+-- (2, 1, '2025-12-28 17:20:00', 'Depilação', 120.00);
 
 -- ==================
 -- PRODUTOS DE ESTETICA (produto = true)
 -- ==========================================
-INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario) VALUES
-(true, 'Creme Hidratante Facial', 35.00, 89.90, 'Hidratante facial com ácido hialurônico e vitamina E', 'Dermage', 'Hidratação', 1),
-(true, 'Sérum Anti-Idade', 58.00, 149.90, 'Sérum facial com vitamina C e colágeno', 'Vichy', 'Anti-Idade', 1),
-(true, 'Máscara Facial de Argila', 22.00, 59.90, 'Máscara purificante com argila verde', 'L\'Oréal', 'Limpeza', 1),
-(true, 'Tônico Facial', 18.00, 49.90, 'Tônico facial adstringente com água de rosas', 'Natura', 'Limpeza', 1),
-(true, 'Protetor Solar FPS 50', 42.00, 109.90, 'Protetor solar facial com toque seco', 'La Roche-Posay', 'Proteção Solar', 1);
+-- Cada produto de exemplo so entra se ainda nao existir para o usuario 1.
+-- Sem isso, spring.sql.init.mode=always reinsere os produtos a cada boot.
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT true, 'Creme Hidratante Facial', 35.00, 89.90, 'Hidratante facial com ácido hialurônico e vitamina E', 'Dermage', 'Hidratação', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Creme Hidratante Facial' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT true, 'Sérum Anti-Idade', 58.00, 149.90, 'Sérum facial com vitamina C e colágeno', 'Vichy', 'Anti-Idade', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Sérum Anti-Idade' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT true, 'Máscara Facial de Argila', 22.00, 59.90, 'Máscara purificante com argila verde', 'L\'Oréal', 'Limpeza', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Máscara Facial de Argila' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT true, 'Tônico Facial', 18.00, 49.90, 'Tônico facial adstringente com água de rosas', 'Natura', 'Limpeza', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Tônico Facial' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT true, 'Protetor Solar FPS 50', 42.00, 109.90, 'Protetor solar facial com toque seco', 'La Roche-Posay', 'Proteção Solar', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Protetor Solar FPS 50' AND fk_usuario = 1);
 
 -- ==========================================
 -- SERVICOS DE ESTETICA (produto = false)
 -- ==========================================
-INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario) VALUES
-(false, 'Limpeza de Pele Profunda', 30.00, 150.00, 'Limpeza facial completa com extração e máscara', NULL, 'Limpeza Facial', 1),
-(false, 'Peeling Químico', 45.00, 250.00, 'Renovação celular com ácidos específicos', NULL, 'Tratamento Facial', 1),
-(false, 'Drenagem Linfática Facial', 25.00, 120.00, 'Massagem facial para redução de inchaço', NULL, 'Massagem', 1),
-(false, 'Design de Sobrancelhas', 8.00, 50.00, 'Modelagem e design de sobrancelhas com pinça', NULL, 'Sobrancelhas', 1),
-(false, 'Hidratação Facial Profunda', 35.00, 180.00, 'Tratamento intensivo de hidratação com máscaras', NULL, 'Hidratação', 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT false, 'Limpeza de Pele Profunda', 30.00, 150.00, 'Limpeza facial completa com extração e máscara', NULL, 'Limpeza Facial', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Limpeza de Pele Profunda' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT false, 'Peeling Químico', 45.00, 250.00, 'Renovação celular com ácidos específicos', NULL, 'Tratamento Facial', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Peeling Químico' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT false, 'Drenagem Linfática Facial', 25.00, 120.00, 'Massagem facial para redução de inchaço', NULL, 'Massagem', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Drenagem Linfática Facial' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT false, 'Design de Sobrancelhas', 8.00, 50.00, 'Modelagem e design de sobrancelhas com pinça', NULL, 'Sobrancelhas', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Design de Sobrancelhas' AND fk_usuario = 1);
+INSERT INTO servico_produto (produto, nome, despesa, valor_venda, descricao, marca, categoria, fk_usuario, estoque)
+SELECT false, 'Hidratação Facial Profunda', 35.00, 180.00, 'Tratamento intensivo de hidratação com máscaras', NULL, 'Hidratação', 1, 5 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM servico_produto WHERE nome = 'Hidratação Facial Profunda' AND fk_usuario = 1);
