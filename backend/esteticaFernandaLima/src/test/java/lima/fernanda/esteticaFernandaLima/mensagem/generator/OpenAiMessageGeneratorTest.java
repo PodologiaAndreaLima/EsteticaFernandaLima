@@ -165,6 +165,8 @@ class OpenAiMessageGeneratorTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("no máximo 1 emoji")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("EXEMPLOS (dados fictícios")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Nunca reutilize as frases deles")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Fale somente dele")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nunca mencione produtos vendidos pela clínica")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Variação de estilo: ")))
                 .andRespond(withSuccess("""
                         {"choices":[{"message":{"role":"assistant","content":"Olá, Mariana!"}}]}

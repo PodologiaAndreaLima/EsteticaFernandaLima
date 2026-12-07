@@ -53,6 +53,8 @@ public class OpenAiMessageGenerator implements MessageGenerator {
             USO DOS DADOS:
             - Utilize exclusivamente as informações fornecidas pelo sistema.
             - Copie nomes, procedimentos, datas e horários exatamente como recebidos, sem converter o formato.
+            - O procedimento é o serviço estético que a pessoa vai realizar ou realizou. Fale somente dele.
+            - Nunca mencione produtos vendidos pela clínica, como cremes e protetor solar, mesmo que apareçam na observação.
             - Não invente informações sobre agendamentos, pagamentos, serviços, profissionais, promoções ou condições comerciais.
             - Não presuma que um horário está confirmado se isso não estiver explicitamente informado.
             - Não invente recomendações clínicas, diagnósticos, resultados de procedimentos ou informações sobre a saúde da pessoa.
