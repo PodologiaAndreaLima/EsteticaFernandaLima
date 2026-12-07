@@ -8,6 +8,8 @@ import lima.fernanda.esteticaFernandaLima.mensagem.model.StatusLembrete;
 import lima.fernanda.esteticaFernandaLima.mensagem.model.TipoMensagem;
 import lima.fernanda.esteticaFernandaLima.mensagem.repository.LembreteRepository;
 import lima.fernanda.esteticaFernandaLima.model.Cliente;
+import lima.fernanda.esteticaFernandaLima.model.Combo;
+import lima.fernanda.esteticaFernandaLima.model.ComboServicoProduto;
 import lima.fernanda.esteticaFernandaLima.model.ServicoProduto;
 import lima.fernanda.esteticaFernandaLima.repository.ClienteRepository;
 import lima.fernanda.esteticaFernandaLima.repository.ComboRepository;
@@ -208,5 +210,75 @@ class LembreteOrdemServicoSyncTest {
 
         assertFalse(sync.sincronizar("default"));
         verify(lembreteRepository, never()).save(any());
+    }
+
+    // ---- produtos não entram no procedimento do lembrete (nem na mensagem da IA) ----
+
+    private ServicoProduto item(String nome, Boolean produto) {
+        ServicoProduto sp = new ServicoProduto();
+        sp.setNome(nome);
+        sp.setProduto(produto);
+        return sp;
+    }
+
+    private Lembrete lembreteSalvoPara(List<OrdemServicoMsItemResponse> itens) {
+        LocalDateTime amanha = LocalDateTime.now().plusDays(1).withNano(0);
+        when(client.listarTodas()).thenReturn(List.of(
+                new OrdemServicoMsResponse(1, 7, 1, 100f, LocalDate.now(), "obs", itens, amanha, "PENDENTE", false)));
+        sync.sincronizar("default");
+        ArgumentCaptor<Lembrete> captor = ArgumentCaptor.forClass(Lembrete.class);
+        verify(lembreteRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    void procedimentoIgnoraItemDeProdutoDaOs() {
+        when(servicoProdutoRepository.findById(30)).thenReturn(Optional.of(item("Protetor solar", true)));
+
+        Lembrete lembrete = lembreteSalvoPara(List.of(
+                new OrdemServicoMsItemResponse(10, null, null, 1, 0f),   // procedimento
+                new OrdemServicoMsItemResponse(null, null, 30, 2, 0f))); // produto
+
+        assertEquals("Limpeza de pele", lembrete.getProcedimento());
+        verify(servicoProdutoRepository, never()).findById(30);
+    }
+
+    @Test
+    void procedimentoIgnoraProdutoGravadoComoServicoProduto() {
+        when(servicoProdutoRepository.findById(31)).thenReturn(Optional.of(item("Creme hidratante facial", true)));
+
+        Lembrete lembrete = lembreteSalvoPara(List.of(
+                new OrdemServicoMsItemResponse(31, null, null, 1, 0f),
+                new OrdemServicoMsItemResponse(20, null, null, 1, 0f)));
+
+        assertEquals("Peeling facial", lembrete.getProcedimento());
+    }
+
+    @Test
+    void comboEntraSoComOsProcedimentosDele() {
+        Combo combo = new Combo();
+        combo.setNome("Combo Pele Perfeita");
+        for (ServicoProduto sp : List.of(item("Limpeza de pele", false), item("Máscara facial", true), item("Drenagem", null))) {
+            ComboServicoProduto csp = new ComboServicoProduto();
+            csp.setServicoProduto(sp);
+            csp.setCombo(combo);
+            combo.getItensCombo().add(csp);
+        }
+        when(comboRepository.findById(5)).thenReturn(Optional.of(combo));
+
+        Lembrete lembrete = lembreteSalvoPara(List.of(new OrdemServicoMsItemResponse(null, 5, null, 1, 0f)));
+
+        assertEquals("Limpeza de pele, Drenagem", lembrete.getProcedimento());
+    }
+
+    @Test
+    void osSoComProdutosFicaSemProcedimento() {
+        when(servicoProdutoRepository.findById(30)).thenReturn(Optional.of(item("Protetor solar", true)));
+
+        Lembrete lembrete = lembreteSalvoPara(List.of(
+                new OrdemServicoMsItemResponse(30, null, null, 1, 0f),
+                new OrdemServicoMsItemResponse(null, null, 30, 1, 0f)));
+
+        assertNull(lembrete.getProcedimento());
     }
 }

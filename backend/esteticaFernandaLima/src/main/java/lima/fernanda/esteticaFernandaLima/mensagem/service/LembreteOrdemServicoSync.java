@@ -8,7 +8,7 @@ import lima.fernanda.esteticaFernandaLima.mensagem.model.StatusLembrete;
 import lima.fernanda.esteticaFernandaLima.mensagem.model.TipoMensagem;
 import lima.fernanda.esteticaFernandaLima.mensagem.repository.LembreteRepository;
 import lima.fernanda.esteticaFernandaLima.model.Cliente;
-import lima.fernanda.esteticaFernandaLima.model.Combo;
+import lima.fernanda.esteticaFernandaLima.model.ComboServicoProduto;
 import lima.fernanda.esteticaFernandaLima.model.ServicoProduto;
 import lima.fernanda.esteticaFernandaLima.repository.ClienteRepository;
 import lima.fernanda.esteticaFernandaLima.repository.ComboRepository;
@@ -192,23 +192,42 @@ public class LembreteOrdemServicoSync {
                 .orElse(concluidas.isEmpty() ? null : concluidas.get(0));
     }
 
+    /**
+     * Nomes dos procedimentos da OS, usados no lembrete e na mensagem gerada pela IA.
+     * Produtos vendidos na OS (protetor solar, creme etc.) não entram: o lembrete fala só do
+     * procedimento que será realizado. De um combo entram apenas os procedimentos dele.
+     */
     private String nomesDosItens(OrdemServicoMsResponse os) {
         if (os.itens() == null) return null;
         String nomes = os.itens().stream()
-                .map(this::nomeDoItem)
-                .filter(Objects::nonNull)
+                .flatMap(item -> procedimentosDoItem(item).stream())
+                .filter(nome -> nome != null && !nome.isBlank())
                 .distinct()
                 .collect(Collectors.joining(", "));
         return nomes.isBlank() ? null : nomes;
     }
 
-    private String nomeDoItem(OrdemServicoMsItemResponse item) {
-        if (item == null) return null;
+    private List<String> procedimentosDoItem(OrdemServicoMsItemResponse item) {
+        if (item == null || item.produtoId() != null) return List.of(); // item de produto
         if (item.comboId() != null) {
-            return comboRepository.findById(item.comboId()).map(Combo::getNome).orElse(null);
+            return comboRepository.findById(item.comboId())
+                    .map(combo -> combo.getItensCombo() == null ? List.<String>of() : combo.getItensCombo().stream()
+                            .map(ComboServicoProduto::getServicoProduto)
+                            .filter(LembreteOrdemServicoSync::ehProcedimento)
+                            .map(ServicoProduto::getNome)
+                            .toList())
+                    .orElse(List.of());
         }
-        Integer id = item.servicoProdutoId() != null ? item.servicoProdutoId() : item.produtoId();
-        return id == null ? null : servicoProdutoRepository.findById(id).map(ServicoProduto::getNome).orElse(null);
+        if (item.servicoProdutoId() == null) return List.of();
+        return servicoProdutoRepository.findById(item.servicoProdutoId())
+                .filter(LembreteOrdemServicoSync::ehProcedimento)
+                .map(servico -> List.of(servico.getNome()))
+                .orElse(List.of());
+    }
+
+    /** O cadastro é único para serviços e produtos; produto = true identifica os produtos à venda. */
+    private static boolean ehProcedimento(ServicoProduto servicoProduto) {
+        return servicoProduto != null && !Boolean.TRUE.equals(servicoProduto.getProduto());
     }
 
     private void cancelarSePendente(Lembrete lembrete) {
