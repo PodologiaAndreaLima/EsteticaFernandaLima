@@ -66,6 +66,9 @@ public class ObservabilidadeMetricasService {
         GRUPOS_POR_PREFIXO.put("/estoque/notas", "Nota fiscal (ETL)");
         GRUPOS_POR_PREFIXO.put("/lembretes", "Mensagens & IA");
         GRUPOS_POR_PREFIXO.put("/mensagens", "Mensagens & IA");
+        // Caminho mais lento da API: chama a OpenAI de forma sincrona (timeout de 10s).
+        // Fica em grupo proprio para nao diluir a latencia dele na media das outras rotas.
+        GRUPOS_POR_PREFIXO.put("/assistente-ia", "Assistente de IA");
     }
 
     /** Rotas do proprio painel e do actuator nao entram na conta para nao medir o medidor. */

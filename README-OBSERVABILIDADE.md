@@ -51,6 +51,12 @@ configuração extra. `/actuator/health` continua sendo o health check do deploy
 | Logs recentes e contagem por nível | tabela `logs` (preenchida pelo `LoggingAspect`) |
 | Extração por IA configurada | presença do bean `ExtracaoNotaClient` (criado só com `GEMINI_API_KEY`) |
 
+O assistente de IA da dashboard (`/assistente-ia`) tem grupo próprio na tabela de módulos,
+porque é o caminho mais lento da API: chama a OpenAI de forma síncrona com timeout de 10s.
+As falhas dele aparecem sozinhas no painel sem instrumentação extra: o `AssistenteIAService`
+está no pacote `service`, então o `LoggingAspect` grava cada exceção como `ERROR` na tabela
+`logs`, que alimenta o card de logs, o contador por nível e o alerta de erros.
+
 Detalhes que valem atenção ao ler a tela:
 
 - **Requisições e erros são acumulados desde a subida do serviço.** O painel converte isso
@@ -110,6 +116,27 @@ Variáveis opcionais do frontend:
 - **Disponibilidade de 30 dias** não é exibida porque nada no projeto guarda esse histórico.
 - O código de coleta de host/JVM/HTTP/banco está duplicado nos dois módulos Maven, que são
   independentes e não compartilham biblioteca.
+
+## Pendências levantadas durante a construção do painel
+
+São problemas do projeto que o painel expôs, não tarefas dele. Em ordem de prioridade:
+
+1. **Volume da tabela `logs`.** O `LoggingAspect` grava duas linhas `INFO` por chamada de
+   qualquer método de `service`, sem retenção, e essa tabela é a fonte do card de logs. O
+   certo é parar de gravar `INFO` no banco (o stdout já tem) ou criar rotina de expurgo.
+   Os índices adicionados em `Log` resolvem a leitura, não o crescimento.
+2. **Rotas ausentes no proxy do nginx.** `/assistente-ia`, `/lembretes`, `/mensagens` e
+   `/estoque/notas` não estão no regex que encaminha para o backend. Se o frontend em
+   produção usa URL absoluta (`VITE_API_BASE_URL`), não há impacto; se usa a mesma origem,
+   essas quatro features respondem `index.html` e falham em silêncio.
+3. **`/assistente-ia` sem restrição de perfil.** Qualquer usuário autenticado, inclusive
+   `USER`, dispara chamada paga à OpenAI. Comparar com `/observabilidade`, que é ADMIN-only.
+4. **Suíte de testes vermelha e invisível.** 27 testes falham na `main` (Cliente, Combo e
+   Serviço/Produto, desatualizados em relação a mudanças de regra) e os workflows rodam com
+   `-DskipTests`, então ninguém vê.
+5. **Consumo de token da IA não é medido.** A resposta da OpenAI traz `usage`
+   (prompt/completion/total tokens) e o código descarta. Só vale instrumentar com
+   persistência: counter do Micrometer zera a cada deploy e não serve para controle de custo.
 
 ## O que foi verificado
 
