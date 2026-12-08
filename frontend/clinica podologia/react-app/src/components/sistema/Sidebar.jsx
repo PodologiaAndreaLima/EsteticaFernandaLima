@@ -119,6 +119,18 @@ const Sidebar = ({ userRole }) => {
           </li>  
           )}
 
+          {userRole === "ADMIN" && (
+            <li className={isActive("/sistema/observabilidade") ? "active" : ""}>
+              <Link to="/sistema/observabilidade">
+                <img
+                  src="/assets/Observabilidade-Sidebar.svg"
+                  alt="Observabilidade"
+                />
+                <span>Observabilidade</span>
+              </Link>
+            </li>
+          )}
+
           <li className={isActive("/sistema/perfil") ? "active" : ""}>
             <Link to="/sistema/perfil">
               <img src="/assets/Perfil-Sidebar.png" alt="Perfil" />

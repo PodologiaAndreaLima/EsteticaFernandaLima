@@ -39,4 +39,14 @@ public interface NotaFiscalJobRepository extends JpaRepository<NotaFiscalJob, Lo
             "and j.leaseAte < :agora and j.leaseAte = :ate")
     int encerrarEsgotado(@Param("id") Long id, @Param("ate") Instant ate,
                          @Param("agora") Instant agora, @Param("limite") int limite);
+
+    // ---- Observabilidade (somente leitura) ----
+
+    @Query("select count(j) from NotaFiscalJob j where j.status = 'PENDENTE'")
+    long contarJobsPendentes();
+
+    /** Jobs que ficaram em execucao com o lease vencido: o worker caiu no meio do processamento. */
+    @Query("select count(j) from NotaFiscalJob j where j.status = 'EM_EXECUCAO' " +
+            "and (j.leaseAte is null or j.leaseAte < :agora)")
+    long contarJobsComLeaseVencido(@Param("agora") Instant agora);
 }

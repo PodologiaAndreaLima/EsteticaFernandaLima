@@ -65,6 +65,19 @@ public interface NotaFiscalImportacaoRepository extends JpaRepository<NotaFiscal
                                     @Param("cnpj") String cnpj, @Param("data") java.time.LocalDate data,
                                     @Param("total") java.math.BigDecimal total);
 
+    // ---- Observabilidade (somente leitura) ----
+
+    long countByStatus(EstadoNota status);
+
+    long countByStatusAndFinalizadaEmAfter(EstadoNota status, Instant desde);
+
+    @Query("select max(n.finalizadaEm) from NotaFiscalImportacao n where n.status = :status")
+    Instant ultimaFinalizacaoPorStatus(@Param("status") EstadoNota status);
+
+    @Query("select n.codigoFalha, count(n) from NotaFiscalImportacao n where n.status = 'FALHA' " +
+            "and n.codigoFalha is not null and n.finalizadaEm >= :desde group by n.codigoFalha")
+    List<Object[]> contarFalhasPorCodigoDesde(@Param("desde") Instant desde);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update NotaFiscalImportacao n set n.estadoLimpeza = 'FALHOU', n.limpezaCodigo = :codigo, " +
             "n.limpezaEm = :instante, n.limpezaTentativas = n.limpezaTentativas + 1, n.versao = n.versao + 1 " +

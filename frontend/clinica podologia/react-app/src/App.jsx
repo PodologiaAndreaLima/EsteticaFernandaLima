@@ -19,6 +19,7 @@ import Perfil from "./pages/sistema/Perfil";
 import OrdemServico from "./pages/sistema/OrdemServico";
 import Custos from "./pages/sistema/Custos";
 import Combos from "./pages/sistema/Combos";
+import Observabilidade from "./pages/sistema/Observabilidade";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import "./styles/LoadingSpinner.css";
 import "./styles/fix-system-overflow.css";
@@ -189,6 +190,14 @@ function App() {
               element={
                 <ProtectedRoute requiredRoles={["ADMIN"]}>
                   <Custos />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="observabilidade"
+              element={
+                <ProtectedRoute requiredRoles={["ADMIN"]}>
+                  <Observabilidade />
                 </ProtectedRoute>
               }
             />

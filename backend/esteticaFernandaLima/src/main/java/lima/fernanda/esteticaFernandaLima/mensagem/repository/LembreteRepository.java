@@ -12,4 +12,8 @@ public interface LembreteRepository extends JpaRepository<Lembrete, Long> {
     java.util.Optional<Lembrete> findByIdAndClinicaId(Long id, String clinicaId);
     /** Lembretes gerados a partir de ordens de serviço (agendamentoId guarda o id da OS). */
     java.util.List<Lembrete> findByClinicaIdAndAgendamentoIdIsNotNull(String clinicaId);
+
+    // ---- Observabilidade (somente leitura) ----
+
+    long countByStatus(StatusLembrete status);
 }
