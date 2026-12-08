@@ -65,6 +65,10 @@
   align-items: flex-start;
   gap: 20px;
   flex-wrap: wrap;
+  /* O CSS do site institucional posiciona a tag header como fixed em escopo
+     global. Garantir que o cabecalho desta tela role junto com o conteudo. */
+  position: relative;
+  width: auto;
 }
 
 .obs-sobretitulo {

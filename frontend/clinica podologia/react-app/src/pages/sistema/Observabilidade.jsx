@@ -368,7 +368,9 @@ const Observabilidade = () => {
     <div className={`obs-container ${escuro ? "obs-container--escuro" : ""}`}>
       <div className="obs-conteudo">
         {/* ============ CABEÇALHO ============ */}
-        <header className="obs-cabecalho">
+        {/* div, e nao <header>: o CSS do site institucional aplica
+            position: fixed na tag header e ela vazaria para esta tela. */}
+        <div className="obs-cabecalho">
           <div>
             <div className="obs-sobretitulo">Fernanda Lima Beauty Care · Observabilidade</div>
             <h1>Saúde do sistema — web e backend</h1>
@@ -423,7 +425,7 @@ const Observabilidade = () => {
               contadores de negócio: últimas {janelaRotulo}
             </div>
           </div>
-        </header>
+        </div>
 
         {erro && <div className="obs-aviso-erro">{erro}</div>}
 
@@ -1039,11 +1041,11 @@ const Observabilidade = () => {
           </article>
         </section>
 
-        <footer className="obs-rodape">
+        <div className="obs-rodape">
           Fontes: MXBeans da JVM, Micrometer/Actuator, HikariCP, RabbitAdmin e as tabelas de nota
           fiscal, mensagens e logs. Nenhum valor é estimado: onde a fonte não existe, o painel
           mostra {SEM_DADO}.
-        </footer>
+        </div>
       </div>
     </div>
   );
