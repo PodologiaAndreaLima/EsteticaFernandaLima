@@ -105,22 +105,15 @@ const percentual = (usado, total) => {
   return (usado / total) * 100;
 };
 
-/** Alertas que dependem dos limites definidos na tela (os de negócio vêm do backend). */
+/**
+ * Alertas que dependem dos limites definidos na tela (os de negócio vêm do backend).
+ * CPU, memória e disco da máquina não geram alerta: o ambiente roda local, na mesma
+ * máquina do navegador e da IDE, e esses números refletiriam o computador, não o sistema.
+ */
 const alertasDeSlo = (servico, resumo, taxas) => {
   const alertas = [];
   const p95 = resumo?.http?.latenciaP95Ms;
-  const cpu = resumo?.servidor?.cpuPercentual;
   const heap = percentual(resumo?.jvm?.heapUsadoBytes, resumo?.jvm?.heapMaximoBytes);
-  const memoria = percentual(
-    resumo?.servidor?.memoriaUsadaBytes,
-    resumo?.servidor?.memoriaTotalBytes
-  );
-  const disco =
-    resumo?.servidor?.discoTotalBytes > 0
-      ? ((resumo.servidor.discoTotalBytes - resumo.servidor.discoLivreBytes) /
-          resumo.servidor.discoTotalBytes) *
-        100
-      : null;
 
   if (p95 !== null && p95 !== undefined && p95 > LIMITES.latenciaP95Ms) {
     alertas.push({
@@ -143,38 +136,11 @@ const alertasDeSlo = (servico, resumo, taxas) => {
     });
   }
 
-  if (cpu !== null && cpu !== undefined && cpu > LIMITES.cpuPercentual) {
-    alertas.push({
-      severidade: "MEDIO",
-      titulo: "CPU do servidor alta",
-      detalhe: `${cpu.toFixed(0)}% de uso contra o limite de ${LIMITES.cpuPercentual}%.`,
-      origem: servico.nome,
-    });
-  }
-
   if (heap !== null && heap > LIMITES.heapPercentual) {
     alertas.push({
       severidade: "MEDIO",
       titulo: "Heap da JVM próxima do máximo",
       detalhe: `${heap.toFixed(0)}% da heap em uso: risco de pausas longas de GC e OutOfMemoryError.`,
-      origem: servico.nome,
-    });
-  }
-
-  if (memoria !== null && memoria > LIMITES.memoriaPercentual) {
-    alertas.push({
-      severidade: "MEDIO",
-      titulo: "Memória do servidor alta",
-      detalhe: `${memoria.toFixed(0)}% da RAM do host em uso.`,
-      origem: servico.nome,
-    });
-  }
-
-  if (disco !== null && disco > LIMITES.discoPercentual) {
-    alertas.push({
-      severidade: "ALTO",
-      titulo: "Disco do servidor acima do limite",
-      detalhe: `${disco.toFixed(0)}% do disco ocupado: logs e imagens do Docker podem parar o serviço.`,
       origem: servico.nome,
     });
   }

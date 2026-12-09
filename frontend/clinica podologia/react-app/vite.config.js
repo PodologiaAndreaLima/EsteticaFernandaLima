@@ -33,7 +33,8 @@ export default defineConfig({
     extensions: [".js", ".jsx", ".json", ".css"],
   },
   server: {
-    port: 3000,
+    port: 5173,
+    strictPort: true,
     open: true,
     hmr: {
       overlay: true,

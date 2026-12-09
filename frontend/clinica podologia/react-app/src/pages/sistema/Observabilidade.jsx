@@ -7,8 +7,6 @@ import OBSERVABILIDADE_CONFIG from "../../config/observabilidadeConfig";
 const { INTERVALOS, INTERVALO_PADRAO_MS, JANELAS, JANELA_PADRAO_HORAS, PONTOS_SERIE, LIMITES } =
   OBSERVABILIDADE_CONFIG;
 
-const CHAVE_TEMA = "observabilidade-tema";
-
 const CORES = {
   principal: "#6c63ff",
   ordens: "#b388ff",
@@ -114,6 +112,59 @@ const Linha = ({ rotulo, valor, destaque }) => (
   </div>
 );
 
+/**
+ * Ícone "i" com explicação. Abre ao passar o mouse ou ao focar pelo teclado (Tab),
+ * então funciona sem clique e é lido por leitor de tela via aria-label.
+ */
+const Ajuda = ({ texto, alinhar = "esquerda" }) => (
+  <span className={`obs-ajuda obs-ajuda--${alinhar}`} tabIndex={0} aria-label={texto} role="note">
+    <span className="obs-ajuda__icone" aria-hidden="true">i</span>
+    <span className="obs-ajuda__balao" aria-hidden="true">{texto}</span>
+  </span>
+);
+
+// Textos das explicações, num lugar só para facilitar revisão.
+const AJUDA = {
+  periodo:
+    "Recorta só os números de negócio: notas fiscais, mensagens e contagem de logs. Latência, requisições e erros HTTP não mudam com este filtro.",
+  intervalo:
+    "De quanto em quanto tempo a tela busca dados novos nos dois backends. Em \"Pausado\" ela só atualiza quando você clicar em \"Atualizar agora\".",
+  statusGeral:
+    "Resumo de tudo: OK quando não há alertas, Atenção com alertas médios/baixos, Crítico com algum alerta alto e Fora quando algum backend não respondeu.",
+  servicosNoAr:
+    "Quantos backends responderam à última leitura: a API principal (porta 8080) e o microserviço de ordens de serviço (porta 8081).",
+  p95:
+    "Tempo de resposta em que 95% das requisições ficaram abaixo, nos últimos 5 minutos. Mostra o pior dos dois serviços. Acima do limite, os usuários começam a sentir lentidão.",
+  taxaErro:
+    "Porcentagem de requisições que falharam por erro do servidor (HTTP 5xx), ou seja, bug ou serviço quebrado. Erros 4xx (dados inválidos, sem permissão) não entram aqui.",
+  reqMin:
+    "Quantas chamadas os backends estão recebendo por minuto. Na primeira leitura é a média desde que os serviços subiram; depois, é medido entre uma leitura e outra.",
+  ultimaNota:
+    "Quando foi confirmada a última importação de nota fiscal, e quantas notas estão sendo lidas pela IA ou esperando revisão agora.",
+  modulos:
+    "Cada linha é uma parte da API (clientes, ordens, assistente IA...). p95 = tempo de resposta de 95% das chamadas; média = tempo médio; 4xx = erro de quem chamou; 5xx = erro do servidor. Requisições e erros contam desde que o serviço subiu.",
+  graficoLatencia:
+    "Como o p95 de cada serviço varia a cada leitura enquanto esta tela fica aberta. A linha tracejada é o limite aceitável. Ao recarregar a página o gráfico recomeça.",
+  graficoTrafego:
+    "Quantas requisições chegaram entre uma leitura e a seguinte; a parte vermelha são os erros 5xx. Precisa de pelo menos duas leituras para aparecer.",
+  maquina:
+    "Uso de CPU, memória e disco do computador onde os backends estão rodando. Como ele também roda navegador e IDE, os números são só referência e não geram alerta.",
+  jvm:
+    "Memória (heap) e threads de cada processo Java. Heap perto de 100% deixa o serviço lento e pode derrubá-lo por falta de memória.",
+  mysql:
+    "Conexões que cada serviço está usando do banco. Threads aguardando conexão indicam que o banco virou gargalo; o tempo de resposta mede um teste rápido de conexão.",
+  rabbit:
+    "Fila de eventos das ordens de serviço. Mensagens acumulando ou fila sem consumidor indicam que a dashboard detalhada vai ficar desatualizada. A dead letter guarda eventos que falharam.",
+  notaFiscal:
+    "Importação de notas fiscais por foto: a IA (Gemini) lê a nota, o usuário revisa e confirma. Jobs travados ou falhas indicam problema na leitura ou na chave da IA.",
+  mensagens:
+    "Lembretes e mensagens de WhatsApp: quantas mensagens a IA gerou, quantas foram enviadas e quantas falharam, além de quantos lembretes ainda aguardam envio.",
+  alertas:
+    "Problemas detectados agora, do mais grave para o menos grave. ALTO: resolver no mesmo dia. MÉDIO: entra na fila da semana. BAIXO: só acompanhar.",
+  logs:
+    "Últimos avisos (WARN) e erros (ERROR) das duas APIs, misturados por horário; a etiqueta mostra de qual serviço veio. É o primeiro lugar para olhar quando algo falha, como as recomendações da IA. Os logs do microserviço ficam em memória e zeram quando ele reinicia.",
+};
+
 const nivelPorLimite = (valor, limite) => {
   if (!temValor(valor)) return "normal";
   if (valor >= limite) return "critico";
@@ -131,9 +182,6 @@ const Observabilidade = () => {
   const [janelaHoras, setJanelaHoras] = useState(JANELA_PADRAO_HORAS);
   const [intervaloMs, setIntervaloMs] = useState(INTERVALO_PADRAO_MS);
   const [serie, setSerie] = useState([]);
-  const [tema, setTema] = useState(
-    () => localStorage.getItem(CHAVE_TEMA) || "claro"
-  );
 
   const latenciaRef = useRef(null);
   const trafegoRef = useRef(null);
@@ -180,10 +228,6 @@ const Observabilidade = () => {
     return () => clearInterval(timer);
   }, [carregar, intervaloMs]);
 
-  useEffect(() => {
-    localStorage.setItem(CHAVE_TEMA, tema);
-  }, [tema]);
-
   useEffect(() => () => observabilidadeService.limparHistorico(), []);
 
   const servicos = painel?.servicos || [];
@@ -192,8 +236,6 @@ const Observabilidade = () => {
   const notaFiscal = servicoPrincipal?.resumo?.notaFiscal;
   const mensageria = servicoPrincipal?.resumo?.mensageria;
   const filas = servicoOrdens?.resumo?.filas;
-
-  const escuro = tema === "escuro";
 
   // ---- KPIs do topo ----
   const kpis = useMemo(() => {
@@ -236,6 +278,22 @@ const Observabilidade = () => {
     };
   }, [painel]);
 
+  // Logs das duas APIs numa lista só, do mais recente para o mais antigo.
+  const logs = useMemo(
+    () =>
+      servicos
+        .flatMap((servico) =>
+          (servico.resumo?.logs || []).map((linha) => ({
+            ...linha,
+            servicoId: servico.id,
+            servico: servico.id === "principal" ? "API principal" : "Ordens (MS)",
+          }))
+        )
+        .sort((a, b) => String(b.dataCriacao).localeCompare(String(a.dataCriacao)))
+        .slice(0, 40),
+    [servicos]
+  );
+
   const rotas = useMemo(
     () =>
       servicos.flatMap((servico) =>
@@ -248,8 +306,8 @@ const Observabilidade = () => {
   useEffect(() => {
     if (!latenciaRef.current || serie.length === 0) return undefined;
 
-    const eixo = escuro ? "#9a93b8" : "#6f5b78";
-    const grade = escuro ? "rgba(255,255,255,0.08)" : "rgba(90,47,115,0.08)";
+    const eixo = "#6f5b78";
+    const grade = "rgba(90,47,115,0.08)";
 
     const grafico = new Chart(latenciaRef.current, {
       type: "line",
@@ -302,14 +360,14 @@ const Observabilidade = () => {
     });
 
     return () => grafico.destroy();
-  }, [serie, servicos, escuro]);
+  }, [serie, servicos]);
 
   // ---- Gráfico de tráfego ----
   useEffect(() => {
     if (!trafegoRef.current || serie.length === 0) return undefined;
 
-    const eixo = escuro ? "#9a93b8" : "#6f5b78";
-    const grade = escuro ? "rgba(255,255,255,0.08)" : "rgba(90,47,115,0.08)";
+    const eixo = "#6f5b78";
+    const grade = "rgba(90,47,115,0.08)";
 
     const grafico = new Chart(trafegoRef.current, {
       type: "bar",
@@ -351,11 +409,11 @@ const Observabilidade = () => {
     });
 
     return () => grafico.destroy();
-  }, [serie, escuro]);
+  }, [serie]);
 
   if (carregandoPrimeiraVez) {
     return (
-      <div className={`obs-container ${escuro ? "obs-container--escuro" : ""}`}>
+      <div className="obs-container">
         <div className="obs-conteudo obs-carregando">Coletando sinais dos serviços...</div>
       </div>
     );
@@ -365,7 +423,7 @@ const Observabilidade = () => {
     JANELAS.find((janela) => janela.horas === janelaHoras)?.rotulo || `${janelaHoras}h`;
 
   return (
-    <div className={`obs-container ${escuro ? "obs-container--escuro" : ""}`}>
+    <div className="obs-container">
       <div className="obs-conteudo">
         {/* ============ CABEÇALHO ============ */}
         {/* div, e nao <header>: o CSS do site institucional aplica
@@ -375,54 +433,57 @@ const Observabilidade = () => {
             <div className="obs-sobretitulo">Fernanda Lima Beauty Care · Observabilidade</div>
             <h1>Saúde do sistema — web e backend</h1>
             <div className="obs-subtitulo">
-              AWS EC2 · Spring Boot (API principal + ordem-servico-ms) · MySQL · RabbitMQ ·
-              Gemini (nota fiscal) · OpenAI (mensagens)
+              Ambiente local · Spring Boot (API principal + ordem-servico-ms) · MySQL ·
+              RabbitMQ · Gemini (nota fiscal) · OpenAI (mensagens e assistente)
             </div>
           </div>
 
           <div className="obs-controles">
-            <div className="obs-grupo-botoes" role="group" aria-label="Janela dos contadores">
-              {JANELAS.map((janela) => (
-                <button
-                  key={janela.horas}
-                  type="button"
-                  className={janelaHoras === janela.horas ? "ativo" : ""}
-                  onClick={() => setJanelaHoras(janela.horas)}
-                >
-                  {janela.rotulo}
-                </button>
-              ))}
+            {/* Período: só recorta os contadores de negócio (nota fiscal, mensagens e logs).
+                Latência, requisições e erros HTTP não dependem dele. */}
+            <div className="obs-controle">
+              <span className="obs-controle__rotulo">
+                Período dos contadores <Ajuda texto={AJUDA.periodo} alinhar="direita" />
+              </span>
+              <div className="obs-grupo-botoes" role="group" aria-label="Período dos contadores">
+                {JANELAS.map((janela) => (
+                  <button
+                    key={janela.horas}
+                    type="button"
+                    className={janelaHoras === janela.horas ? "ativo" : ""}
+                    onClick={() => setJanelaHoras(janela.horas)}
+                    title={`Notas, mensagens e logs das últimas ${janela.rotulo}`}
+                  >
+                    {janela.rotulo}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="obs-grupo-botoes" role="group" aria-label="Intervalo de atualização">
-              {INTERVALOS.map((intervalo) => (
-                <button
-                  key={intervalo.rotulo}
-                  type="button"
-                  className={intervaloMs === intervalo.ms ? "ativo" : ""}
-                  onClick={() => setIntervaloMs(intervalo.ms)}
-                >
-                  {intervalo.rotulo}
-                </button>
-              ))}
+            <div className="obs-controle">
+              <span className="obs-controle__rotulo">
+                Atualizar a cada <Ajuda texto={AJUDA.intervalo} alinhar="direita" />
+              </span>
+              <div className="obs-grupo-botoes" role="group" aria-label="Atualizar a cada">
+                {INTERVALOS.map((intervalo) => (
+                  <button
+                    key={intervalo.rotulo}
+                    type="button"
+                    className={intervaloMs === intervalo.ms ? "ativo" : ""}
+                    onClick={() => setIntervaloMs(intervalo.ms)}
+                  >
+                    {intervalo.rotulo}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button type="button" className="obs-botao" onClick={carregar} disabled={atualizando}>
-              {atualizando ? "Lendo..." : "Atualizar"}
-            </button>
-
-            <button
-              type="button"
-              className="obs-botao obs-botao--tema"
-              onClick={() => setTema(escuro ? "claro" : "escuro")}
-            >
-              {escuro ? "Tema claro" : "Tema escuro"}
+              {atualizando ? "Lendo..." : "Atualizar agora"}
             </button>
 
             <div className="obs-atualizado">
-              Lido às <strong>{formatarHora(painel?.lidoEm)}</strong>
-              <br />
-              contadores de negócio: últimas {janelaRotulo}
+              Última leitura às <strong>{formatarHora(painel?.lidoEm)}</strong>
             </div>
           </div>
         </div>
@@ -432,7 +493,9 @@ const Observabilidade = () => {
         {/* ============ KPIs ============ */}
         <section className="obs-kpis">
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Status geral</span>
+            <span className="obs-kpi__rotulo">
+              Status geral <Ajuda texto={AJUDA.statusGeral} />
+            </span>
             <strong
               className={`obs-kpi__valor obs-valor--${(painel?.statusGeral || "ok").toLowerCase()}`}
             >
@@ -445,7 +508,9 @@ const Observabilidade = () => {
           </article>
 
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Serviços no ar</span>
+            <span className="obs-kpi__rotulo">
+              Serviços no ar <Ajuda texto={AJUDA.servicosNoAr} />
+            </span>
             <strong className="obs-kpi__valor">
               {painel?.servicosNoAr}/{painel?.servicosTotal}
             </strong>
@@ -457,7 +522,9 @@ const Observabilidade = () => {
           </article>
 
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Latência p95 (pior serviço)</span>
+            <span className="obs-kpi__rotulo">
+              Latência p95 (pior serviço) <Ajuda texto={AJUDA.p95} />
+            </span>
             <strong
               className={`obs-kpi__valor obs-valor--${nivelPorLimite(
                 kpis.p95Pior,
@@ -470,7 +537,9 @@ const Observabilidade = () => {
           </article>
 
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Taxa de erro (5xx)</span>
+            <span className="obs-kpi__rotulo">
+              Taxa de erro (5xx) <Ajuda texto={AJUDA.taxaErro} />
+            </span>
             <strong
               className={`obs-kpi__valor obs-valor--${nivelPorLimite(
                 kpis.taxaErro,
@@ -486,7 +555,9 @@ const Observabilidade = () => {
           </article>
 
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Requisições/min</span>
+            <span className="obs-kpi__rotulo">
+              Requisições/min <Ajuda texto={AJUDA.reqMin} />
+            </span>
             <strong className="obs-kpi__valor">{formatarDecimal(kpis.reqPorMinuto, 1)}</strong>
             <span className="obs-kpi__nota">
               {kpis.basePorIntervalo
@@ -496,7 +567,9 @@ const Observabilidade = () => {
           </article>
 
           <article className="obs-cartao obs-kpi">
-            <span className="obs-kpi__rotulo">Última nota confirmada</span>
+            <span className="obs-kpi__rotulo">
+              Última nota confirmada <Ajuda texto={AJUDA.ultimaNota} alinhar="direita" />
+            </span>
             <strong className="obs-kpi__valor obs-kpi__valor--texto">
               {notaFiscal ? formatarDataHora(notaFiscal.ultimaConfirmacao) : SEM_DADO}
             </strong>
@@ -511,9 +584,11 @@ const Observabilidade = () => {
         {/* ============ SERVIÇOS E MÓDULOS ============ */}
         <section className="obs-cartao">
           <div className="obs-cartao__cabecalho">
-            <h2>Serviços e módulos — os sinais de ouro</h2>
+            <h2>
+                Serviços e módulos <Ajuda texto={AJUDA.modulos} />
+              </h2>
             <span className="obs-fonte">
-              Fonte: Micrometer (http.server.requests) agregado por módulo no próprio serviço
+              Onde a API está lenta ou falhando, parte por parte
             </span>
           </div>
 
@@ -541,9 +616,6 @@ const Observabilidade = () => {
                     </span>
                     <span>
                       no ar há <strong>{formatarDuracao(servico.resumo?.jvm?.uptimeSegundos)}</strong>
-                    </span>
-                    <span>
-                      instância <strong>{servico.resumo?.instancia || SEM_DADO}</strong>
                     </span>
                   </div>
                 ) : (
@@ -617,7 +689,9 @@ const Observabilidade = () => {
         <section className="obs-graficos">
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Latência p95 por serviço</h2>
+              <h2>
+                Latência p95 por serviço <Ajuda texto={AJUDA.graficoLatencia} />
+              </h2>
               <span className="obs-fonte">
                 Série montada a cada leitura · linha tracejada = limite de {LIMITES.latenciaP95Ms} ms
               </span>
@@ -629,7 +703,9 @@ const Observabilidade = () => {
 
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Requisições por intervalo</h2>
+              <h2>
+                Requisições por intervalo <Ajuda texto={AJUDA.graficoTrafego} />
+              </h2>
               <span className="obs-fonte">
                 Diferença entre leituras consecutivas · erros 5xx empilhados
               </span>
@@ -651,7 +727,9 @@ const Observabilidade = () => {
           {/* Servidor */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Servidor (EC2)</h2>
+              <h2>
+                Máquina local <Ajuda texto={AJUDA.maquina} />
+              </h2>
               <Marcador
                 status={
                   servicoPrincipal?.disponivel || servicoOrdens?.disponivel ? "OK" : "FORA"
@@ -707,15 +785,17 @@ const Observabilidade = () => {
               );
             })()}
             <p className="obs-rodape-nota">
-              Em produção os dois serviços rodam no mesmo host; o painel mostra a leitura do
-              primeiro serviço que respondeu.
+              Uso da máquina onde os backends estão rodando (o seu computador). Como ela também
+              roda navegador, IDE e banco, os números servem de referência e não geram alerta.
             </p>
           </article>
 
           {/* JVM */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>JVM dos serviços</h2>
+              <h2>
+                JVM dos serviços <Ajuda texto={AJUDA.jvm} />
+              </h2>
               <span className="obs-fonte">MemoryMXBean / ThreadMXBean</span>
             </div>
             {servicos.map((servico) => {
@@ -766,7 +846,9 @@ const Observabilidade = () => {
           {/* MySQL */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Banco MySQL</h2>
+              <h2>
+                Banco MySQL <Ajuda texto={AJUDA.mysql} />
+              </h2>
               <span className="obs-fonte">Pool HikariCP de cada serviço</span>
             </div>
             {servicos.map((servico) => {
@@ -811,7 +893,9 @@ const Observabilidade = () => {
           {/* RabbitMQ */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Fila RabbitMQ</h2>
+              <h2>
+                Fila RabbitMQ <Ajuda texto={AJUDA.rabbit} />
+              </h2>
               {filas && (
                 <Marcador
                   status={
@@ -859,7 +943,9 @@ const Observabilidade = () => {
           {/* Nota fiscal */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Nota fiscal (ETL + Gemini)</h2>
+              <h2>
+                Nota fiscal (ETL + Gemini) <Ajuda texto={AJUDA.notaFiscal} />
+              </h2>
               {notaFiscal && (
                 <Marcador
                   status={
@@ -920,7 +1006,9 @@ const Observabilidade = () => {
           {/* Mensagens & IA */}
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Mensagens & IA (OpenAI)</h2>
+              <h2>
+                Mensagens & IA (OpenAI) <Ajuda texto={AJUDA.mensagens} />
+              </h2>
               {mensageria && (
                 <Marcador status={mensageria.falhasJanela > 0 ? "ATENCAO" : "OK"} />
               )}
@@ -968,7 +1056,9 @@ const Observabilidade = () => {
         <section className="obs-graficos">
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Alertas ativos</h2>
+              <h2>
+                Alertas ativos <Ajuda texto={AJUDA.alertas} />
+              </h2>
               <span className="obs-fonte">Regras de negócio no backend + limites desta tela</span>
             </div>
             {(painel?.alertas || []).length === 0 ? (
@@ -1004,14 +1094,22 @@ const Observabilidade = () => {
 
           <article className="obs-cartao">
             <div className="obs-cartao__cabecalho">
-              <h2>Logs recentes</h2>
-              <span className="obs-fonte">Tabela logs · níveis WARN e ERROR</span>
+              <h2>
+                Logs recentes <Ajuda texto={AJUDA.logs} />
+              </h2>
+              <span className="obs-fonte">API principal + Ordens (MS) · WARN e ERROR</span>
             </div>
-            {servicoPrincipal?.resumo?.logs?.length ? (
+            {logs.length ? (
               <div className="obs-logs">
-                {servicoPrincipal.resumo.logs.map((linha, indice) => (
-                  <div key={`${linha.dataCriacao}-${indice}`} className="obs-logs__linha">
+                {logs.map((linha, indice) => (
+                  <div
+                    key={`${linha.servicoId}-${linha.dataCriacao}-${indice}`}
+                    className="obs-logs__linha"
+                  >
                     <span className="obs-logs__hora">{formatarDataHora(linha.dataCriacao)}</span>
+                    <span className={`obs-logs__servico obs-logs__servico--${linha.servicoId}`}>
+                      {linha.servico}
+                    </span>
                     <span className={`obs-logs__nivel obs-logs__nivel--${linha.nivel.toLowerCase()}`}>
                       {linha.nivel}
                     </span>
@@ -1022,28 +1120,34 @@ const Observabilidade = () => {
               </div>
             ) : (
               <p className="obs-rodape-nota">
-                Nenhuma linha WARN/ERROR registrada. O backend principal grava logs de serviço via
-                LoggingAspect.
+                Nenhum aviso (WARN) ou erro (ERROR) registrado nas duas APIs.
               </p>
             )}
-            {servicoPrincipal?.resumo?.contadoresLog && (
+            {servicos.some((servico) => servico.resumo?.contadoresLog) && (
               <p className="obs-rodape-nota">
                 Nas últimas {janelaRotulo}:{" "}
-                {Object.entries(servicoPrincipal.resumo.contadoresLog)
-                  .map(([nivel, total]) => `${nivel} ${total}`)
-                  .join(" · ")}
+                {servicos
+                  .filter((servico) => servico.resumo?.contadoresLog)
+                  .map((servico) => {
+                    const contagem = Object.entries(servico.resumo.contadoresLog)
+                      .map(([nivel, total]) => `${nivel} ${total}`)
+                      .join(" · ");
+                    const nome = servico.id === "principal" ? "API principal" : "Ordens (MS)";
+                    return `${nome}: ${contagem || "nenhum registro"}`;
+                  })
+                  .join("  |  ")}
               </p>
             )}
             <p className="obs-rodape-nota">
-              O microserviço escreve log apenas no stdout do container (sem tabela): use
-              <code> docker logs ordem-servico-ms</code> para o detalhe.
+              API principal: tabela de logs no banco. Ordens (MS): guardados em memória, zeram
+              quando o serviço reinicia.
             </p>
           </article>
         </section>
 
         <div className="obs-rodape">
           Fontes: MXBeans da JVM, Micrometer/Actuator, HikariCP, RabbitAdmin e as tabelas de nota
-          fiscal, mensagens e logs. Nenhum valor é estimado: onde a fonte não existe, o painel
+          fiscal, mensagens e logs (o microserviço guarda os seus em memória). Nenhum valor é estimado: onde a fonte não existe, o painel
           mostra {SEM_DADO}.
         </div>
       </div>

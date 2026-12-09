@@ -1,6 +1,5 @@
 /* Painel de observabilidade.
-   As cores ficam em variáveis no escopo de .obs-container: o tema escuro é
-   apenas uma troca desses valores, sem duplicar regras de layout. */
+   As cores ficam em variáveis no escopo de .obs-container. */
 
 .obs-container {
   --obs-fundo: #f4eef8;
@@ -22,22 +21,6 @@
   background-color: var(--obs-fundo);
   color: var(--obs-texto);
   overflow-x: hidden;
-}
-
-.obs-container--escuro {
-  --obs-fundo: #0f0f17;
-  --obs-cartao: #181824;
-  --obs-cartao-interno: #1f1f2e;
-  --obs-borda: rgba(255, 255, 255, 0.08);
-  --obs-titulo: #ffffff;
-  --obs-texto: #e8e5f3;
-  --obs-secundario: #9a93b8;
-  --obs-trilha: rgba(255, 255, 255, 0.1);
-  --obs-roxo: #8b82ff;
-  --obs-ok: #4ade80;
-  --obs-atencao: #fbbf24;
-  --obs-critico: #f87171;
-  --obs-sombra: none;
 }
 
 .obs-conteudo {
@@ -95,7 +78,7 @@
 
 .obs-controles {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -148,8 +131,19 @@
   cursor: progress;
 }
 
-.obs-botao--tema {
+.obs-controle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.obs-controle__rotulo {
+  font-size: 0.7rem;
+  font-weight: 600;
   color: var(--obs-secundario);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-left: 6px;
 }
 
 .obs-atualizado {
@@ -599,7 +593,7 @@
 
 .obs-logs__linha {
   display: grid;
-  grid-template-columns: 96px 54px 150px 1fr;
+  grid-template-columns: 96px 92px 54px 150px 1fr;
   gap: 8px;
   padding: 3px 0;
 }
@@ -619,6 +613,25 @@
 .obs-logs__nivel--error,
 .obs-logs__nivel--fatal {
   color: var(--obs-critico);
+}
+
+.obs-logs__servico {
+  justify-self: start;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.obs-logs__servico--principal {
+  background: rgba(108, 99, 255, 0.12);
+  color: #6c63ff;
+}
+
+.obs-logs__servico--ordens {
+  background: rgba(179, 136, 255, 0.18);
+  color: #7e57c2;
 }
 
 .obs-logs__classe {
@@ -660,4 +673,81 @@
     padding: 6px 0;
     border-bottom: 1px dashed var(--obs-borda);
   }
+}
+
+/* ============ AJUDA (TOOLTIP) ============ */
+
+.obs-ajuda {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 4px;
+  cursor: help;
+  outline: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.obs-ajuda__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--obs-secundario);
+  color: var(--obs-secundario);
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, serif;
+  line-height: 1;
+  transition: background 0.15s, color 0.15s;
+}
+
+.obs-ajuda:hover .obs-ajuda__icone,
+.obs-ajuda:focus-visible .obs-ajuda__icone {
+  background: var(--obs-roxo);
+  border-color: var(--obs-roxo);
+  color: #ffffff;
+}
+
+.obs-ajuda__balao {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 50;
+  width: 270px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #3a2b45;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 20px rgba(58, 43, 69, 0.25);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+  pointer-events: none;
+}
+
+.obs-ajuda--direita .obs-ajuda__balao {
+  left: auto;
+  right: -8px;
+}
+
+.obs-ajuda:hover .obs-ajuda__balao,
+.obs-ajuda:focus .obs-ajuda__balao {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* Nos KPIs o cartão é estreito: balão menor para não ser cortado na borda da tela. */
+.obs-kpi .obs-ajuda__balao {
+  width: 230px;
 }
