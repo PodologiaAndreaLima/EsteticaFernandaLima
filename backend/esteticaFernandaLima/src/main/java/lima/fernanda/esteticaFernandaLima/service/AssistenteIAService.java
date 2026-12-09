@@ -14,6 +14,9 @@ import lima.fernanda.esteticaFernandaLima.integration.ordemservico.dto.OrdemServ
 
 import lima.fernanda.esteticaFernandaLima.mensagem.generator.MessageGenerator;
 
+import lima.fernanda.esteticaFernandaLima.model.Combo;
+import lima.fernanda.esteticaFernandaLima.repository.ComboRepository;
+import lima.fernanda.esteticaFernandaLima.repository.ServicoProdutoRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -32,6 +35,8 @@ import java.util.Objects;
 @Service
 public class AssistenteIAService {
 
+    private final ServicoProdutoRepository servicoProdutoRepository;
+    private final ComboRepository comboRepository;
     private final OrdemServicoMsClient ordemServicoMsClient;
     private final MessageGenerator messageGenerator;
     private final ObjectMapper objectMapper;
@@ -39,11 +44,15 @@ public class AssistenteIAService {
     public AssistenteIAService(
             OrdemServicoMsClient ordemServicoMsClient,
             MessageGenerator messageGenerator,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ServicoProdutoRepository servicoProdutoRepository,
+            ComboRepository comboRepository
     ) {
         this.ordemServicoMsClient = ordemServicoMsClient;
         this.messageGenerator = messageGenerator;
         this.objectMapper = objectMapper;
+        this.servicoProdutoRepository = servicoProdutoRepository;
+        this.comboRepository = comboRepository;
     }
 
     // =====================================================
@@ -117,6 +126,8 @@ public class AssistenteIAService {
 
         // Ranking de serviços e combos por quantidade
         Map<String, Long> ranking = new HashMap<>();
+        Map<Integer, String> cacheServicos = new HashMap<>();
+        Map<Integer, String> cacheCombos = new HashMap<>();
 
         for (OrdemServicoMsResponse ordem : ordensConcluidas) {
 
@@ -135,9 +146,17 @@ public class AssistenteIAService {
                 String chave;
 
                 if (item.comboId() != null) {
-                    chave = "Combo #" + item.comboId();
+                    chave = cacheCombos.computeIfAbsent(item.comboId(), id ->
+                            comboRepository.findById(id)
+                                    .map(Combo::getNome)
+                                    .filter(n -> !n.isBlank())
+                                    .map(n -> "Combo " + n)
+                                    .orElse("Combo #" + id));
                 } else {
-                    chave = "Serviço/Produto #" + item.servicoProdutoId();
+                    chave = cacheServicos.computeIfAbsent(item.servicoProdutoId(), id ->
+                            servicoProdutoRepository.findById(id)
+                                    .map(sp -> (Boolean.TRUE.equals(sp.getProduto()) ? "Produto: " : "Serviço: ") + sp.getNome())
+                                    .orElse("Serviço/Produto #" + id));
                 }
 
                 long quantidade = item.quantidade() == null
