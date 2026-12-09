@@ -12,6 +12,8 @@ public interface OrdemServicoRepositoryPort {
 
     Optional<OrdemServico> findById(Integer id);
 
+    Optional<OrdemServico> findByIdForUpdate(Integer id);
+
     Page<OrdemServico> findAll(Pageable pageable);
 
     void deleteById(Integer id);

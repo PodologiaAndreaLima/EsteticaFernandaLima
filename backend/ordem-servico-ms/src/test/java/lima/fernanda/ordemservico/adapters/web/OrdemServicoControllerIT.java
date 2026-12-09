@@ -2,6 +2,8 @@ package lima.fernanda.ordemservico.adapters.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lima.fernanda.ordemservico.application.dto.OrdemServicoRequest;
+import lima.fernanda.ordemservico.domain.exception.EstoqueInsuficienteException;
+import lima.fernanda.ordemservico.domain.repository.EstoqueProdutoPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -11,11 +13,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.ResultActions;
 import jakarta.persistence.EntityManager;
 import lima.fernanda.ordemservico.domain.repository.OrdemServicoEventPublisherPort;
 import java.time.LocalDateTime;
 
 import java.util.Collections;
+import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +37,9 @@ class OrdemServicoControllerIT {
 
     @MockitoBean
     private OrdemServicoEventPublisherPort publisher;
+
+    @MockitoBean
+    private EstoqueProdutoPort estoqueProduto;
 
     @MockitoBean(name = "org.springframework.amqp.rabbit.config.internalRabbitListenerEndpointRegistry")
     private org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry rabbitListeners;
@@ -202,6 +209,86 @@ class OrdemServicoControllerIT {
                 {"clienteId":1,"usuarioId":1,"valorFinal":999,"observacao":"Itens",
                 "itens":[%s],"dt_hora":"2026-11-05T14:30:00","retorno":false,"dataRetorno":%s}
                 """.formatted(itens, dataRetorno == null ? "null" : "\"" + dataRetorno + "\"");
+    }
+
+    private int criarComItens(String itens) throws Exception {
+        String response = mockMvc.perform(post("/ordens-servico").contentType(MediaType.APPLICATION_JSON)
+                        .content(ordemComItens(itens, null)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        entityManager.flush();
+        entityManager.clear();
+        return objectMapper.readTree(response).get("id").asInt();
+    }
+
+    private ResultActions atualizarStatus(int id, String status) throws Exception {
+        return mockMvc.perform(patch("/ordens-servico/" + id + "/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"" + status + "\"}"));
+    }
+
+    @Test
+    void deveBaixarSomenteProdutosEUmaUnicaVezAoConcluir() throws Exception {
+        int id = criarComItens("""
+                {"produtoId":7,"quantidade":2,"ehProduto":true},
+                {"produtoId":7,"quantidade":3,"ehProduto":true},
+                {"servicoProdutoId":8,"quantidade":4,"ehProduto":false},
+                {"comboId":9,"quantidade":1}
+                """);
+
+        atualizarStatus(id, "EM_ANDAMENTO").andExpect(status().isOk());
+        org.mockito.Mockito.verifyNoInteractions(estoqueProduto);
+
+        atualizarStatus(id, "CONCLUIDA").andExpect(status().isOk());
+        org.mockito.Mockito.verify(estoqueProduto)
+                .baixarEstoque(id, 1, Map.of(7, 5));
+
+        atualizarStatus(id, "CONCLUIDA").andExpect(status().isOk());
+        org.mockito.Mockito.verifyNoMoreInteractions(estoqueProduto);
+    }
+
+    @Test
+    void deveBaixarEstoqueQuandoPutConcluiOrdem() throws Exception {
+        int id = criarComItens("{\"servicoProdutoId\":7,\"quantidade\":2,\"ehProduto\":true}");
+        atualizarStatus(id, "EM_ANDAMENTO").andExpect(status().isOk());
+
+        String request = ordemComItens(
+                "{\"servicoProdutoId\":7,\"quantidade\":2,\"ehProduto\":true}", null)
+                .replace("\"retorno\":false", "\"retorno\":false,\"status\":\"CONCLUIDA\"");
+        mockMvc.perform(put("/ordens-servico/" + id).contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"));
+
+        org.mockito.Mockito.verify(estoqueProduto).baixarEstoque(id, 1, Map.of(7, 2));
+    }
+
+    @Test
+    void deveManterOrdemEmAndamentoQuandoEstoqueForInsuficiente() throws Exception {
+        int id = criarComItens("{\"produtoId\":7,\"quantidade\":2,\"ehProduto\":true}");
+        atualizarStatus(id, "EM_ANDAMENTO").andExpect(status().isOk());
+        org.mockito.Mockito.doThrow(new EstoqueInsuficienteException("Estoque insuficiente"))
+                .when(estoqueProduto).baixarEstoque(id, 1, Map.of(7, 2));
+
+        atualizarStatus(id, "CONCLUIDA").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Estoque insuficiente"));
+
+        mockMvc.perform(get("/ordens-servico/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EM_ANDAMENTO"));
+    }
+
+    @Test
+    void naoDevePermitirAlterarProdutosDeOrdemConcluida() throws Exception {
+        int id = criarComItens("{\"produtoId\":7,\"quantidade\":2,\"ehProduto\":true}");
+        atualizarStatus(id, "EM_ANDAMENTO").andExpect(status().isOk());
+        atualizarStatus(id, "CONCLUIDA").andExpect(status().isOk());
+
+        String request = ordemComItens(
+                "{\"produtoId\":7,\"quantidade\":3,\"ehProduto\":true}", null)
+                .replace("\"retorno\":false", "\"retorno\":false,\"status\":\"CONCLUIDA\"");
+        mockMvc.perform(put("/ordens-servico/" + id).contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").value("Os produtos de uma ordem concluída não podem ser alterados."));
     }
 
     @Test

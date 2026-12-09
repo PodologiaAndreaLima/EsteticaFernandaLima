@@ -9,6 +9,7 @@ import lima.fernanda.ordemservico.domain.exception.NotFoundException;
 import lima.fernanda.ordemservico.domain.model.ItemOrdemServico;
 import lima.fernanda.ordemservico.domain.model.OrdemServico;
 import lima.fernanda.ordemservico.domain.model.StatusOrdemServico;
+import lima.fernanda.ordemservico.domain.repository.EstoqueProdutoPort;
 import lima.fernanda.ordemservico.domain.repository.OrdemServicoEventPublisherPort;
 import lima.fernanda.ordemservico.domain.repository.OrdemServicoRepositoryPort;
 import org.slf4j.Logger;
@@ -25,7 +26,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 @Service
 @Transactional
@@ -36,13 +39,16 @@ public class OrdemServicoApplicationService {
 
     private final OrdemServicoRepositoryPort repository;
     private final OrdemServicoEventPublisherPort publisher;
+    private final EstoqueProdutoPort estoqueProduto;
 
     public OrdemServicoApplicationService(
             OrdemServicoRepositoryPort repository,
-            OrdemServicoEventPublisherPort publisher
+            OrdemServicoEventPublisherPort publisher,
+            EstoqueProdutoPort estoqueProduto
     ) {
         this.repository = repository;
         this.publisher = publisher;
+        this.estoqueProduto = estoqueProduto;
     }
 
     public OrdemServicoResponse criar(OrdemServicoRequest request) {
@@ -91,7 +97,7 @@ public class OrdemServicoApplicationService {
 
     public OrdemServicoResponse atualizar(Integer id, OrdemServicoRequest request) {
         validar(request);
-        OrdemServico anterior = obter(id);
+        OrdemServico anterior = obterParaAtualizar(id);
         if (request.retorno() != null && request.retorno() != anterior.isRetorno()) {
             throw new IllegalArgumentException("A identificação de retorno não pode ser alterada após o cadastro");
         }
@@ -107,6 +113,13 @@ public class OrdemServicoApplicationService {
         preservarPrecosHistoricos(ordemServico, anterior);
         aplicarValorFinal(ordemServico);
         transicionar(ordemServico, request.status() == null ? anterior.getStatus() : request.status(), null);
+        Map<Integer, Integer> produtosAnteriores = quantidadesDeProdutos(anterior);
+        Map<Integer, Integer> produtosAtualizados = quantidadesDeProdutos(ordemServico);
+        if (anterior.getStatus() == StatusOrdemServico.CONCLUIDA
+                && !produtosAnteriores.equals(produtosAtualizados)) {
+            throw new IllegalArgumentException("Os produtos de uma ordem concluída não podem ser alterados.");
+        }
+        baixarProdutosAoConcluir(anterior, ordemServico);
 
         OrdemServico updated = repository.save(ordemServico);
         log.info("[OrdemServico] Atualizada com id={}", updated.getId());
@@ -118,8 +131,13 @@ public class OrdemServicoApplicationService {
     }
 
     public OrdemServicoResponse atualizarStatus(Integer id, StatusOrdemServicoRequest request) {
-        OrdemServico ordem = obter(id);
+        OrdemServico ordem = obterParaAtualizar(id);
+        StatusOrdemServico statusAnterior = ordem.getStatus();
         transicionar(ordem, request.status(), request.dtHora());
+        if (statusAnterior != StatusOrdemServico.CONCLUIDA
+                && ordem.getStatus() == StatusOrdemServico.CONCLUIDA) {
+            estoqueProduto.baixarEstoque(ordem.getId(), ordem.getUsuarioId(), quantidadesDeProdutos(ordem));
+        }
         OrdemServico saved = repository.save(ordem);
         publisher.publicarOrdemAtualizada(saved);
         return OrdemServicoMapper.toResponse(saved);
@@ -127,6 +145,43 @@ public class OrdemServicoApplicationService {
 
     private OrdemServico obter(Integer id) {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Ordem de servico nao encontrada"));
+    }
+
+    private OrdemServico obterParaAtualizar(Integer id) {
+        return repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Ordem de servico nao encontrada"));
+    }
+
+    private void baixarProdutosAoConcluir(OrdemServico anterior, OrdemServico atualizada) {
+        if (anterior.getStatus() != StatusOrdemServico.CONCLUIDA
+                && atualizada.getStatus() == StatusOrdemServico.CONCLUIDA) {
+            estoqueProduto.baixarEstoque(
+                    atualizada.getId(), atualizada.getUsuarioId(), quantidadesDeProdutos(atualizada));
+        }
+    }
+
+    private Map<Integer, Integer> quantidadesDeProdutos(OrdemServico ordem) {
+        Map<Integer, Integer> quantidades = new TreeMap<>();
+        for (ItemOrdemServico item : ordem.getItens()) {
+            if (item.getComboId() != null) continue;
+
+            Integer produtoId = item.getProdutoId();
+            if (produtoId == null && Boolean.TRUE.equals(item.getEhProduto())) {
+                produtoId = item.getServicoProdutoId();
+            }
+            if (produtoId == null) continue;
+
+            int quantidade = item.getQuantidade() == null ? 1 : item.getQuantidade();
+            if (quantidade <= 0) {
+                throw new IllegalArgumentException("A quantidade de cada produto deve ser maior que zero.");
+            }
+            try {
+                quantidades.merge(produtoId, quantidade, Math::addExact);
+            } catch (ArithmeticException ex) {
+                throw new IllegalArgumentException("A quantidade total de um produto excede o limite permitido.");
+            }
+        }
+        return quantidades;
     }
 
     private void transicionar(OrdemServico ordem, StatusOrdemServico destino, LocalDateTime dtHora) {
@@ -196,9 +251,7 @@ public class OrdemServicoApplicationService {
     }
 
     public void deletar(Integer id) {
-        if (!repository.existsById(id)) {
-            throw new NotFoundException("Ordem de servico nao encontrada");
-        }
+        obterParaAtualizar(id);
         repository.deleteById(id);
         log.info("[OrdemServico] Deletada com id={}", id);
 

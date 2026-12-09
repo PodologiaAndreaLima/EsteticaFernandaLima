@@ -32,6 +32,11 @@ public class OrdemServicoRepositoryAdapter implements OrdemServicoRepositoryPort
     }
 
     @Override
+    public Optional<OrdemServico> findByIdForUpdate(Integer id) {
+        return repository.findByIdForUpdate(id).map(OrdemServicoEntityMapper::toDomain);
+    }
+
+    @Override
     public Page<OrdemServico> findAll(Pageable pageable) {
         return repository.findAll(pageable).map(OrdemServicoEntityMapper::toDomain);
     }
