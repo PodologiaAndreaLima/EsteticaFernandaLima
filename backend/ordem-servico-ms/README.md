@@ -27,6 +27,12 @@ Para retorno, a data é mantida e o horário inicial é normalizado para `00:00:
 
 Fluxo: `PENDENTE` → `EM_ANDAMENTO` → `CONCLUIDA`.
 É possível cancelar a partir de `PENDENTE` ou `EM_ANDAMENTO`; estados finais não reabrem.
+Ao concluir uma OS, o estoque dos produtos nela incluídos é baixado uma única vez. A validação
+e a baixa acontecem na mesma transação da mudança de status; uma quantidade indisponível retorna
+HTTP 409 e mantém a OS em andamento. Itens de serviço e combos não alteram estoque. Produtos de
+uma OS concluída não podem ser trocados nem ter suas quantidades alteradas.
+Ordens concluídas antes desta atualização não são debitadas retroativamente; excluir uma OS
+concluída também não repõe o estoque.
 PATCH recebe `{"status":"EM_ANDAMENTO"}`. Opcionalmente pode receber `dt_hora`
 para definir explicitamente o horário inicial de um retorno ao iniciar ou cancelar.
 A data deve permanecer igual. Sem esse campo, o horário permanece inalterado.
@@ -35,7 +41,7 @@ Respostas de CRUD e PATCH incluem `dt_hora`, `status` e `retorno`.
 
 ## Migração
 
-Flyway executa `V1__Atendimento_status_retorno` antes do Hibernate ao iniciar a versão atualizada.
+Flyway executa as migrações antes do Hibernate ao iniciar a versão atualizada.
 O histórico usa `flyway_ordem_servico_history`, exclusivo deste microserviço.
 Na tabela `ordem_servico_ms`, acrescenta `dt_hora DATETIME`, `status VARCHAR(16)` e `retorno BOOLEAN`.
 Se `dt_hora` já existir como DATE, converte seu tipo preservando a data.
@@ -45,6 +51,9 @@ A V2 de renomeação é mantida no histórico para bancos que já a executaram;
 `V3__Restaurar_nome_ordem_servico_ms` desfaz essa renomeação, preservando registros,
 IDs, a coluna `data_criacao` e vínculos dos itens. Se as duas tabelas já existirem,
 a migração interrompe a inicialização sem sobrescrever nenhuma delas.
+A V4 cria `ordem_servico_consumo_estoque` para registrar as baixas. O microsserviço e o backend
+principal devem usar o mesmo banco MySQL configurado para o serviço de OS, que deve conter a
+tabela `servico_produto` com as colunas de produto, responsável e estoque.
 
 Execute a nova versão do microserviço para aplicar a migração. Os testes usam H2 isolado;
 não executam migrações no MySQL de desenvolvimento. O cliente web legado precisa enviar
