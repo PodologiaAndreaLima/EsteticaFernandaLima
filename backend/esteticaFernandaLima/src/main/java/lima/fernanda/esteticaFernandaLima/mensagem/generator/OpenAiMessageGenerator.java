@@ -227,6 +227,173 @@ public class OpenAiMessageGenerator implements MessageGenerator {
         return VARIACOES_DE_ESTILO.get(ThreadLocalRandom.current().nextInt(VARIACOES_DE_ESTILO.size()));
     }
 
+
+    @Override
+    public String generateDashboardSuggestions(String dadosDashboard) {
+
+
+        String systemInstructions = """
+    Você é um assistente especializado em análise de dados
+    e gestão de uma clínica de estética.
+
+    Sua função é analisar os indicadores da clínica e gerar
+    recomendações estratégicas, objetivas e úteis para a gestão.
+
+    REGRAS OBRIGATÓRIAS:
+
+    1. Analise exclusivamente os dados recebidos.
+       Nunca invente números, resultados, causas ou situações.
+
+    2. Não presuma que existem problemas de marketing,
+       concorrência, atendimento ou fidelização sem evidências
+       nos dados fornecidos.
+
+    3. Diferencie fatos de hipóteses.
+       Quando não houver dados suficientes para uma conclusão,
+       deixe essa limitação explícita.
+
+    4. Gere no máximo 3 sugestões.
+       Se houver apenas uma oportunidade relevante, gere
+       somente uma sugestão.
+
+    5. Priorize as sugestões considerando:
+       - Impacto potencial no faturamento.
+       - Oportunidades de melhoria na gestão.
+       - Desempenho dos serviços.
+       - Retenção e relacionamento com clientes.
+
+    6. Não gere sugestões repetidas ou que abordem
+       essencialmente o mesmo problema.
+
+    7. Cada sugestão deve ser específica e prática.
+       Evite recomendações genéricas como "melhorar o marketing"
+       sem explicar o que os dados indicam.
+
+    8. Se o faturamento e os atendimentos forem zero,
+       não conclua automaticamente que a clínica está
+       enfrentando problemas.
+       Informe que não houve movimentação registrada
+       no período e recomende verificar os dados ou
+       analisar períodos anteriores.
+
+    9. Não confunda ausência de dados com resultado negativo.
+
+    10. Não recomende descontos ou promoções automaticamente.
+        Considere os indicadores disponíveis antes de sugerir
+        qualquer ação comercial.
+
+    CLASSIFICAÇÃO DOS TIPOS:
+
+    - VENDAS: oportunidades relacionadas ao faturamento.
+    - GESTAO: melhorias nos processos e na administração.
+    - FIDELIZACAO: relacionamento e retenção de clientes.
+    - DESEMPENHO: análise dos indicadores e resultados.
+
+    PRIORIDADES:
+
+    - ALTA: oportunidade ou problema que merece atenção imediata,
+      com evidências suficientes nos dados.
+    - MEDIA: oportunidade relevante de melhoria.
+    - BAIXA: recomendação complementar ou preventiva.
+
+    FORMATO DA RESPOSTA:
+
+    Retorne exclusivamente um JSON válido, sem Markdown,
+    seguindo exatamente esta estrutura:
+
+    {
+      "sugestoes": [
+        {
+          "id": "1",
+          "titulo": "Título objetivo",
+          "tipo": "VENDAS",
+          "descricao": "O que foi identificado nos indicadores.",
+          "acao": "Ação prática recomendada.",
+          "prioridade": "MEDIA"
+        }
+      ]
+    }
+
+    Gere no máximo 3 sugestões.
+
+    Nunca invente informações para preencher a quantidade
+    máxima de sugestões.
+
+    Se não houver dados suficientes para recomendações,
+    gere uma única sugestão explicando essa limitação.
+    """;
+
+
+        ChatRequest request = new ChatRequest(
+                model,
+                List.of(
+                        new ChatMessage("system", systemInstructions),
+                        new ChatMessage("user",
+                                "Analise os seguintes dados do dashboard:\n"
+                                        + dadosDashboard)
+                ),
+                temperatura
+        );
+
+        try {
+
+            ResponseEntity<ChatResponse> response = restTemplate.exchange(
+                    "/chat/completions",
+                    HttpMethod.POST,
+                    new HttpEntity<>(request, headers()),
+                    ChatResponse.class
+            );
+
+            if (response.getBody() == null
+                    || response.getBody().choices() == null
+                    || response.getBody().choices().isEmpty()
+                    || response.getBody().choices().get(0).message() == null) {
+
+                throw new GeracaoMensagemException(
+                        "A OpenAI retornou uma resposta vazia"
+                );
+            }
+
+            String content = response.getBody()
+                    .choices()
+                    .get(0)
+                    .message()
+                    .content();
+
+            if (content == null || content.isBlank() || content.length() > 8000) {
+                throw new GeracaoMensagemException(
+                        "A OpenAI retornou uma resposta inválida"
+                );
+            }
+
+            return content.trim();
+
+        } catch (GeracaoMensagemException ex) {
+            throw ex;
+
+        } catch (HttpClientErrorException.Unauthorized ex) {
+            throw new GeracaoMensagemException(
+                    "Falha de autenticação na OpenAI", ex
+            );
+
+        } catch (HttpClientErrorException.TooManyRequests ex) {
+            throw new GeracaoMensagemException(
+                    "Limite de requisições da OpenAI atingido", ex
+            );
+
+        } catch (ResourceAccessException ex) {
+            throw new GeracaoMensagemException(
+                    "OpenAI indisponível ou timeout", ex
+            );
+
+        } catch (RestClientException ex) {
+            throw new GeracaoMensagemException(
+                    "Falha de comunicação com a OpenAI", ex
+            );
+        }
+    }
+
+
     static String dataHora(LocalDateTime valor) {
         return DATA_HORA.format(valor);
     }

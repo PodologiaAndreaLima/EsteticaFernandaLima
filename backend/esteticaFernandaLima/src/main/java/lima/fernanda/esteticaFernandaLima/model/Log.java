@@ -4,7 +4,12 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "logs")
+@Table(name = "logs", indexes = {
+        // O painel de observabilidade le as ultimas linhas WARN/ERROR e conta por nivel
+        // na janela escolhida; sem estes indices a leitura varre a tabela inteira.
+        @Index(name = "idx_logs_nivel_data", columnList = "nivel, data_criacao"),
+        @Index(name = "idx_logs_data", columnList = "data_criacao")
+})
 public class Log {
 
     @Id
